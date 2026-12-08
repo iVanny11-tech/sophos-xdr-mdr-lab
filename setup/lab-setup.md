@@ -58,6 +58,21 @@ wevtutil sl Security /ms:209715200
 | Script Block Logging | 4104 | Records **decoded** PowerShell, which defeats `-EncodedCommand` (Attack 01) |
 | Security log 200 MB | — | Prevents evidence being rolled over |
 
+### Sysmon (extra endpoint telemetry)
+Installed Microsoft Sysinternals **Sysmon (ARM64 build, `Sysmon64a.exe`)** with the SwiftOnSecurity community config:
+```powershell
+.\Sysmon64a.exe -accepteula -i sysmonconfig-export.xml
+Get-Service Sysmon* | Select Name, Status          # Sysmon64a = Running
+Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 5 | Select TimeCreated, Id, Message
+```
+| Part | Meaning |
+|---|---|
+| `Sysmon64a.exe` | The **ARM64** binary; the x64 `Sysmon64.exe` doesn't belong on an ARM VM |
+| `-accepteula -i <config>` | Accept the licence and install the service with the ruleset |
+| Event 1 / 3 / 22 | Process create / network connection / DNS query |
+
+![Sysmon running](../screenshots/shot-11c-sysmon-events.png)
+
 ## 4. RDP (target service for Attack 05)
 
 ```powershell
@@ -66,6 +81,8 @@ Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 ```
 
 ## 5. Sophos deployment
+
+![Agent installed](../screenshots/shot-15-agent-installed.png)
 
 1. Sophos Central account → **Intercept X Advanced with XDR** 30-day trial (started 2026-11-03).
 2. Installed the **Complete Windows Installer** (`SophosSetup.exe`) on the victim (ARM64 supported).
@@ -86,4 +103,6 @@ Both VMs powered off → snapshot **`01-sophos-baseline`**: Sophos agent install
 
 ## 7. Atomic Red Team: why it was dropped
 
-Sophos quarantined the Atomic Red Team toolkit on download (**`ATK/AtomicRed-A`**, `master.zip` access denied). Rather than weaken protection, I re-created each technique with **native Windows and Kali commands**. That's cleaner, needs nothing installed, and mirrors real "living off the land" attackers.
+Sophos quarantined the Atomic Red Team toolkit on download (**`ATK/AtomicRed-A`** and **`Mal/Generic-S`** on `C:\AtomicRedTeam\master.zip`, "Access to the path … is denied").
+
+![Sophos blocks ART](../screenshots/shot-06-sophos-blocks-art-download.png) Rather than weaken protection, I re-created each technique with **native Windows and Kali commands**. That's cleaner, needs nothing installed, and mirrors real "living off the land" attackers.

@@ -15,10 +15,10 @@
 | **Affected host** | `DESKTOP-TRF9U79` (Windows 11 ARM64) — 10.10.10.10 — local user `ivan` |
 | **Attacker source** | Kali Linux — 10.10.10.20 (internal segment) |
 | **Compromised account** | `labvictim` (local, member of Remote Desktop Users) |
-| **Activity window** | 2026-12-02 21:59 EST → 2026-12-03 (evening) EST |
-| **MITRE tactics** | Execution · Defense Evasion · Persistence · Credential Access |
-| **Techniques** | T1059.001 · T1027.010 · T1053.005 · T1547.001 · T1070.001 · T1110 |
-| **Evidence sources** | Sophos Security Operations Detections · Live Discover (osquery) · XDR Data Lake · Windows Event Logs (4104, 1102, 4625, 4688) · Wireshark PCAP |
+| **Activity window** | 2026-12-02 21:59 EST → 2026-12-03 22:03 EST |
+| **MITRE tactics** | Execution · Stealth · Persistence · Defense Impairment · Credential Access |
+| **Techniques** | T1059.001 · T1027.010 · T1053.005 · T1547.001 · T1685.005 · T1110 |
+| **Evidence sources** | Sophos Security Operations Detections · Live Discover (osquery) · XDR Data Lake · Windows Event Logs (4104, 1102, 4625, 4688) · Sysmon · Wireshark PCAP |
 
 **Why High severity:** a valid account was brute-forced over RDP, two persistence mechanisms were installed, and the Security log was wiped. Together that describes an intruder who got in, planned to stay, and tried to hide. Severity is rated on impact, not alert count.
 
@@ -40,32 +40,41 @@ Detections were reviewed in **Sophos Central → Security Operations → Detecti
 
 | Detection (summary) | Count | Related attack | Verdict |
 |---|---|---|---|
-| Windows Security Event Log Cleared | 1 | 04 — T1070.001 | **True positive.** The detection correctly identified deliberate clearing of the Security log. |
+| Windows Security Event Log Cleared | 1 | 04 — T1685.005 | **True positive.** The detection correctly identified deliberate clearing of the Security log. |
 | Registry Run key persistence | 3 | 03 — T1547.001 | **True positive.** The detection correctly identified a new autostart entry launching `calc.exe`. |
 | Local account creation / group modification (`net user`, `net localgroup`) | 5 | 05 prep — T1136.001 / T1098 | **True positive.** The detection correctly identified a new local account being added to Remote Desktop Users. |
 | — (no alert) | 0 | 01 — T1059.001 / T1027.010 | **True positive (missed).** Encoded PowerShell ran without an alert; confirmed by hunting. |
 | — (no alert) | 0 | 02 — T1053.005 | **True positive (missed).** Malicious scheduled task created without an alert; confirmed by hunting. |
 
-All 9 detections were resolved in the console as **True Positive — Malicious**, each with a per-detection reason. Duplicates were bulk-resolved.
+All 9 detections were resolved in the console with a per-detection reason, and duplicates were bulk-resolved.
+
+![Detections](../screenshots/shot-19-sophos-secops-detections.png)
+
+![Resolve](../screenshots/shot-19b2-detection-runkey-resolved.png)
 
 ---
 
 ## 4. Investigation timeline
 
-All times EST. Exact timestamps are taken from Sophos detections and the Windows event logs in the screenshot set.
+All times EST (UTC-5), taken from command output, Sophos detections, Windows Event Viewer and Kali.
 
-| Time (EST) | Event | Source |
+| Time (EST) | Event | Evidence |
 |---|---|---|
-| 2026-11-03 | Sophos XDR trial started; endpoint agent installed on `DESKTOP-TRF9U79` | Sophos Central |
-| Pre-attack | Audit policy enabled (Process Creation, Logon, Other Object Access), command-line logging, PowerShell Script Block Logging; baseline snapshot `01-sophos-baseline` | `setup/lab-setup.md` |
-| 2026-12-02 21:59:42 | **Attack 01** — `powershell.exe -EncodedCommand …` executed | Event 4104 |
-| 2026-12-02 22:01:48 | Attack 01 ends | Event 4104 |
-| 2026-12-02 (after 22:01) | **Attack 02** — scheduled task `LabUpdaterT1053` created (`/sc onlogon`, action `calc.exe`) | osquery `scheduled_tasks` |
-| 2026-12-02 (after 22:01) | **Attack 03** — `HKCU\…\CurrentVersion\Run\LabRunKeyT1547` = `calc.exe` | Sophos detection ×3, osquery `startup_items` |
-| 2026-12-02 (late) | **Attack 04** — `wevtutil cl Security` | Sophos detection, Event 1102 |
-| 2026-12-03 | Account `labvictim` created and added to Remote Desktop Users; RDP enabled | Sophos detection ×5 |
-| 2026-12-03 (evening) | **Attack 05** — `hydra` RDP brute force from 10.10.10.20 → 10.10.10.10:3389; password recovered | Event 4625 ×10, Wireshark PCAP |
-| 2026-12-03 (evening) | All detections triaged and resolved as True Positive | Sophos Central |
+| 2026-11-03 | Sophos XDR trial started; endpoint agent installed on `DESKTOP-TRF9U79` | shot-15 |
+| 2026-11-06 | Audit policy, command-line logging and Script Block Logging enabled; Sysmon (ARM64) installed; RDP enabled; baseline snapshot | shot-11, shot-11c, shot-12, shot-13 |
+| 2026-11-28 → 29 | Atomic Red Team download quarantined by Sophos (`ATK/AtomicRed-A`, `Mal/Generic-S`), so attacks were rebuilt as native commands | shot-02, shot-06, shot-08 |
+| **2026-12-02 21:59:42** | **Attack 01:** `powershell.exe -NoProfile -EncodedCommand …` executed | shot-03 |
+| 2026-12-02 22:01:48 | Attack 01 window closes; **Attack 02:** scheduled task `LabUpdaterT1053` created | shot-03, shot-06 |
+| **2026-12-02 23:40:33** | **Attack 03:** Run key `LabRunKeyT1547` → `calc.exe`; 3 Sophos detections | shot-19b |
+| **2026-12-03 00:01:54** | **Attack 04:** `wevtutil cl Security`; Sophos "Windows Security Event Log Cleared" | shot-10, shot-19a |
+| 2026-12-03 19:14:18 | `labvictim` created and added to Remote Desktop Users; 5 Sophos detections | shot-13, shot-19c, shot-19d |
+| 2026-12-03 ~20:00 | Kali can't reach 10.10.10.10. Root cause: Windows Adapter 2 attached to NAT. Fixed to Internal Network `SOC-Lab-Internal` | shot-14 |
+| 2026-12-03 21:37 | Recon: `nmap -Pn -p 3389 10.10.10.10` → 3389/tcp open | shot-15 |
+| 2026-12-03 21:44 | Wireshark capture started on Kali `eth1` | shot-16 |
+| **2026-12-03 21:46:23 → 21:46:27** | **Attack 05:** hydra RDP brute force; password for `labvictim` recovered in 4 s | shot-17 |
+| 2026-12-03 21:46:24 / 22:02:46 | 10 × Event 4625 from 10.10.10.20 (two bursts of 5) | shot-20 |
+| 2026-12-03 22:03 | Brute-force traffic visible in Wireshark (10.10.10.20 ↔ 10.10.10.10:3389) | shot-18 |
+| 2026-12-03 (after) | All detections triaged and resolved as True Positive | shot-19b2 → shot-19e |
 
 ---
 
@@ -79,7 +88,7 @@ Each hunt follows **hypothesis → data source → query → result**. Full quer
 | 02 | "An attacker created a scheduled task to survive reboot/logon." | Live Discover · osquery `scheduled_tasks` | ✅ `LabUpdaterT1053` → `calc.exe`, trigger at logon |
 | 03 | "An attacker added an autostart registry entry." | Live Discover · osquery `startup_items` | ✅ `LabRunKeyT1547` → `calc.exe` in HKCU Run |
 | 04 | "An attacker cleared logs to cover their tracks." | Security log Event 1102 | ✅ 1102 "The audit log was cleared" |
-| 05 | "Someone is guessing passwords over RDP." | Security log Event 4625 · Wireshark | ✅ 10 × 4625 from 10.10.10.20, NTLM, bad password |
+| 05 | "Someone is guessing passwords over RDP." | Security log Event 4625 · Wireshark | ✅ 10 × 4625 from 10.10.10.20, logon type 3, NTLM, status 0xC000006D / 0xC000006A (bad password) |
 
 **Hunting mechanics learned**
 
@@ -96,10 +105,10 @@ Each hunt follows **hypothesis → data source → query → result**. Full quer
 | Tactic | Technique | Sub-technique | Attack |
 |---|---|---|---|
 | Execution | T1059 Command and Scripting Interpreter | T1059.001 PowerShell | 01 |
-| Defense Evasion | T1027 Obfuscated Files or Information | T1027.010 Command Obfuscation | 01 |
+| Stealth | T1027 Obfuscated Files or Information | T1027.010 Command Obfuscation | 01 |
 | Persistence / Execution | T1053 Scheduled Task/Job | T1053.005 Scheduled Task | 02 |
 | Persistence | T1547 Boot or Logon Autostart Execution | T1547.001 Registry Run Keys / Startup Folder | 03 |
-| Defense Evasion | T1070 Indicator Removal | T1070.001 Clear Windows Event Logs | 04 |
+| Defense Impairment | T1685 Disable or Modify Tools | T1685.005 Clear Windows Event Logs (formerly T1070.001) | 04 |
 | Persistence | T1136 Create Account | T1136.001 Local Account | 05 prep |
 | Credential Access | T1110 Brute Force | T1110.001 Password Guessing | 05 |
 | Lateral Movement | T1021 Remote Services | T1021.001 Remote Desktop Protocol | 05 (target service) |
@@ -116,13 +125,17 @@ Coverage analysis: [`mitre/mitre-mapping.md`](../mitre/mitre-mapping.md)
 |---|---|
 | Display filter | `ip.addr == 10.10.10.20 && tcp.port == 3389` |
 | Source → destination | 10.10.10.20 → 10.10.10.10 : 3389/TCP |
-| Pattern | Many short TCP sessions to 3389 in quick succession, which is the signature of automated guessing |
+| Pattern | Many short TCP + TLSv1.3 sessions to 3389 in quick succession, each torn down with `RST`, which is the signature of automated guessing |
+
+![Wireshark](../screenshots/shot-18-wireshark-rdp-bruteforce-traffic.png)
 
 **Correlation (network ↔ host)**
 
 | Network evidence | Host evidence | Conclusion |
 |---|---|---|
-| Burst of sessions from 10.10.10.20 to port 3389 | 10 × Event 4625, Source Network Address = 10.10.10.20, account `labvictim` | Same source, same target, same window, so the brute force is confirmed |
+| Burst of sessions from 10.10.10.20 to port 3389 | 10 × Event 4625, Source Network Address = 10.10.10.20, account `labvictim`, logon type 3 | Same source, same target, same window, so the brute force is confirmed |
+
+![4625](../screenshots/shot-20-windows-4625-failed-logons.png)
 
 ---
 
@@ -141,6 +154,7 @@ Machine-readable list: [`iocs/iocs.csv`](../iocs/iocs.csv)
 | Event ID | 1102 | Security log cleared |
 | Event ID | 4625 ×10 | Failed logons from 10.10.10.20 |
 | Tool | `hydra` (rdp module) | Brute-force tool on attacker host |
+| Wordlist | `pw.txt` (5 entries) | password, 123456, admin, Welcome1, P@ssw0rd123! |
 
 ---
 

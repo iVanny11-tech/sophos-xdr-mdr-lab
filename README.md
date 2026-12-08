@@ -14,7 +14,7 @@
 | **Platform** | Sophos Central — Intercept X Advanced with XDR (30-day trial) |
 | **Victim** | Windows 11 (ARM64) — `DESKTOP-TRF9U79` — 10.10.10.10 |
 | **Attacker** | Kali Linux — 10.10.10.20 |
-| **Techniques simulated** | 5 (Execution, Defense Evasion, Persistence, Credential Access) |
+| **Techniques simulated** | 5 (Execution, Stealth, Persistence, Defense Impairment, Credential Access) |
 | **Sophos detections triaged** | 9 — all resolved as True Positive |
 | **Caught by hunting only** | 2 of 5 techniques (no alert fired) |
 | **Report** | [Technical incident report](reports/01-technical-incident-report.md) · [Executive summary](reports/02-executive-summary.md) |
@@ -28,10 +28,24 @@
 | 01 | Encoded PowerShell | T1059.001 · T1027.010 | ❌ No | ✅ Event 4104 | **True positive.** Encoded command executed; found only through hunting. |
 | 02 | Scheduled task persistence | T1053.005 | ❌ No | ✅ osquery `scheduled_tasks` | **True positive.** Logon-triggered task `LabUpdaterT1053` found live. |
 | 03 | Run key persistence | T1547.001 | ✅ 3 detections | ✅ osquery `startup_items` | **True positive.** Sophos and the hunt both caught the Run key. |
-| 04 | Clear Windows Security log | T1070.001 | ✅ "Windows Security Event Log Cleared" | ✅ Event 1102 | **True positive.** Defense evasion correctly flagged. |
-| 05 | RDP brute force | T1110 (T1110.001) | ✅ 5 detections on account prep | ✅ 10 × Event 4625 + PCAP | **True positive.** Failed-logon burst from 10.10.10.20 matches the Wireshark capture. |
+| 04 | Clear Windows Security log | T1685.005 | ✅ "Windows Security Event Log Cleared" | ✅ Event 1102 | **True positive.** Log-clearing defense impairment correctly flagged. |
+| 05 | RDP brute force | T1110 (T1110.001) | ✅ 5 detections on account prep | ✅ 10 × Event 4625 + PCAP | **True positive.** Password cracked in 4 seconds; failed logons from 10.10.10.20 match the Wireshark capture. |
 
 **Key finding:** 2 of 5 techniques produced **no alert**. They were only uncovered by hypothesis-driven hunting. That is the gap an MDR analyst exists to close.
+
+---
+
+## 📸 Evidence highlights
+
+| Sophos Security Operations — 9 detections | Hydra cracks `labvictim` in 4 seconds |
+|---|---|
+| ![Detections](screenshots/shot-19-sophos-secops-detections.png) | ![Hydra](screenshots/shot-17-hydra-rdp-cracked.png) |
+| **Live Discover hunt — scheduled task (no alert fired)** | **Wireshark — brute-force traffic on 3389** |
+| ![Schtask hunt](screenshots/shot-07-livediscover-schtask-hunt.png) | ![Wireshark](screenshots/shot-18-wireshark-rdp-bruteforce-traffic.png) |
+| **Event 4625 — failed logons from 10.10.10.20** | **Triage — resolving as True Positive** |
+| ![4625](screenshots/shot-20-windows-4625-failed-logons.png) | ![Resolved](screenshots/shot-19e-all-detections-resolved.png) |
+
+All 50 screenshots: [`screenshots/`](screenshots/)
 
 ---
 
@@ -59,7 +73,7 @@ Full build steps: [`setup/lab-setup.md`](setup/lab-setup.md)
 
 | Job requirement | Where it is shown |
 |---|---|
-| Windows event logs | 4104, 1102, 4625, 4688 analysis — [report §5](reports/01-technical-incident-report.md#5-threat-hunting) |
+| Windows event logs | 4104, 1102, 4625, 4688 analysis, plus Sysmon — [report §5](reports/01-technical-incident-report.md#5-threat-hunting) |
 | Threat hunting | Hypothesis → query → result for every technique — [`hunts/`](hunts/hunt-queries.md) |
 | osquery + SQL (Live Discover) | Live endpoint queries plus Data Lake (Trino SQL) — [`hunts/`](hunts/hunt-queries.md) |
 | Obfuscation / persistence / defense evasion | Attacks 01–04 — [`attacks/`](attacks/attack-commands.md) |
@@ -85,7 +99,7 @@ sophos-xdr-mdr-lab/
 ├── mitre/mitre-mapping.md             ATT&CK mapping + detection coverage
 ├── iocs/iocs.csv                      indicators of compromise
 ├── screenshots/                       evidence screenshots (shot-NN-*.png)
-└── evidence/                          PCAP and exports
+└── evidence/                          PCAP (to be added)
 ```
 
 ---

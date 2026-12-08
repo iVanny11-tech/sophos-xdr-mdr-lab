@@ -36,7 +36,7 @@ WHERE query_name = 'running_processes_windows_sophos'
 **Host (decoded content), Event 4104**
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-PowerShell/Operational'; Id=4104} -MaxEvents 20 |
-  Where-Object { $_.Message -match 'T1027' } |
+  Where-Object { $_.Message -match 'LAB T1059' } |
   Format-List TimeCreated, Message
 ```
 Script Block Logging records the **decoded** script, so the obfuscation is undone.
@@ -63,7 +63,9 @@ WHERE action NOT LIKE '%\Windows\%'
 | `scheduled_tasks` | osquery table listing every Windows scheduled task |
 | `NOT LIKE '%\Windows\%'` / `Program Files` | Filters out normal system and vendor tasks, so unusual ones stand out |
 
-**Result:** `\LabUpdaterT1053` → `calc.exe`.
+**Result:** `\LabUpdaterT1053` → `calc.exe`, enabled.
+
+![Schtask hunt](../screenshots/shot-07-livediscover-schtask-hunt.png)
 
 **Verdict:** True positive. Logon-triggered task running a non-standard binary; no Sophos alert, found by hunting.
 
@@ -85,13 +87,15 @@ WHERE source LIKE '%CurrentVersion\Run%';
 | `startup_items` | osquery table covering Run keys and Startup folders |
 | `source LIKE '%CurrentVersion\Run%'` | Limits results to Run / RunOnce registry keys |
 
-**Result:** `LabRunKeyT1547` → `calc.exe` (HKCU).
+**Result:** `LabRunKeyT1547` → `calc.exe` under `HKEY_USERS\S-1-5-21-…\Run`, enabled.
+
+![Run key hunt](../screenshots/shot-09-livediscover-runkey-hunt.png)
 
 **Verdict:** True positive. Sophos raised 3 detections, and the hunt confirmed the entry and its payload.
 
 ---
 
-## Hunt 04 — Event log clearing (T1070.001)
+## Hunt 04 — Event log clearing (T1685.005, formerly T1070.001)
 
 **Hypothesis:** an attacker cleared logs to cover their tracks.
 
@@ -127,7 +131,9 @@ Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} |
 | `[xml]$_.ToXml()` | Turns the event into XML so each field can be read |
 | `Group-Object SourceIP, Account` | Counts failures per attacker IP and per target account; a high count means brute force |
 
-**Result:** 10 failures, `labvictim`, source **10.10.10.20**. Matches the Wireshark capture (10.10.10.20 → :3389).
+**Result:** 10 failures for `labvictim` from source **10.10.10.20**: logon type 3, NTLM, status `0xC000006D` / sub-status `0xC000006A` (bad password), two bursts at 21:46:24 and 22:02:46 EST. Matches the Wireshark capture (10.10.10.20 → :3389).
+
+![4625](../screenshots/shot-20-windows-4625-failed-logons.png)
 
 **Verdict:** True positive. The failed-logon burst from a single source matches the network capture.
 
@@ -135,3 +141,4 @@ Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4625} |
 ```
 ip.addr == 10.10.10.20 && tcp.port == 3389
 ```
+![Wireshark](../screenshots/shot-18-wireshark-rdp-bruteforce-traffic.png)

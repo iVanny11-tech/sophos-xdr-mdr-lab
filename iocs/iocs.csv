@@ -4,10 +4,10 @@ account,labvictim,Brute-forced local account added to Remote Desktop Users,T1110
 scheduled_task,\LabUpdaterT1053,Logon-triggered task running calc.exe,T1053.005,02
 registry,HKCU\Software\Microsoft\Windows\CurrentVersion\Run\LabRunKeyT1547,Autostart value running calc.exe,T1547.001,03
 command_line,powershell.exe -EncodedCommand <base64>,Obfuscated PowerShell execution,T1059.001;T1027.010,01
-command_line,wevtutil cl Security,Security event log cleared,T1070.001,04
+command_line,wevtutil cl Security,Security event log cleared,T1685.005,04
 command_line,net user labvictim * /add,Local account creation,T1136.001,05
 command_line,"net localgroup ""Remote Desktop Users"" labvictim /add",Account added to RDP group,T1098,05
-event_id,1102,Security audit log cleared,T1070.001,04
+event_id,1102,Security audit log cleared,T1685.005,04
 event_id,4625,10 failed logons from 10.10.10.20,T1110.001,05
 event_id,4104,PowerShell script block (decoded encoded command),T1059.001,01
 tool,hydra (rdp module),Brute-force tool on attacker host,T1110.001,05
