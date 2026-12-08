@@ -1,8 +1,25 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="Sophos XDR MDR Investigation Lab" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Sophos-Intercept_X_XDR-0058A3?style=for-the-badge" alt="Sophos XDR">
+  <img src="https://img.shields.io/badge/MITRE-ATT%26CK-C8102E?style=for-the-badge" alt="MITRE ATT&CK">
+  <img src="https://img.shields.io/badge/osquery-Live_Discover-4B32C3?style=for-the-badge" alt="osquery">
+  <img src="https://img.shields.io/badge/Wireshark-Network_Analysis-1679A7?style=for-the-badge&logo=wireshark&logoColor=white" alt="Wireshark">
+  <img src="https://img.shields.io/badge/Windows_11-Event_Logs-0078D6?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows Event Logs">
+  <img src="https://img.shields.io/badge/Kali_Linux-Attacker-557C94?style=for-the-badge&logo=kalilinux&logoColor=white" alt="Kali Linux">
+</p>
+
 # 🛡️ Sophos XDR Home Lab — MDR Threat Analyst Workflow
 
 **Attack → Detect → Hunt → Triage → Report** on a Windows 11 endpoint protected by **Sophos Intercept X Advanced with XDR**, investigated the way a Sophos MDR Threat Analyst works a case.
 
 > ⚠️ **Authorized lab simulation.** Every action in this repo was run in an isolated VirtualBox Internal Network against virtual machines I own. Attacks used native Windows/Kali commands with benign payloads (`calc.exe`, `Write-Host`). Do not run these commands on systems you are not authorized to test.
+
+## 📑 Contents
+
+[At a glance](#-at-a-glance) · [Attack flow](#%EF%B8%8F-attack-flow) · [Results](#-results) · [Evidence](#-evidence-highlights) · [Architecture](#%EF%B8%8F-lab-architecture) · [Skills](#-skills-demonstrated-mapped-to-the-sophos-threat-analyst-1-role) · [Repo structure](#-repository-structure) · [Lessons](#-lessons-learned)
 
 ---
 
@@ -18,6 +35,30 @@
 | **Sophos detections triaged** | 9 — all resolved as True Positive |
 | **Caught by hunting only** | 2 of 5 techniques (no alert fired) |
 | **Report** | [Technical incident report](reports/01-technical-incident-report.md) · [Executive summary](reports/02-executive-summary.md) |
+
+---
+
+## ⚔️ Attack flow
+
+How the simulated intrusion progressed, and where Sophos alerted (🟢) versus where only hunting found it (🟠).
+
+```mermaid
+flowchart LR
+    A["01 · Encoded PowerShell<br/>T1059.001 · T1027.010<br/>Execution / Stealth"]:::hunt
+    B["02 · Scheduled task<br/>T1053.005<br/>Persistence"]:::hunt
+    C["03 · Run key<br/>T1547.001<br/>Persistence"]:::alert
+    D["04 · Clear Security log<br/>T1685.005<br/>Defense Impairment"]:::alert
+    E["05a · Create labvictim<br/>T1136.001<br/>Persistence"]:::alert
+    F["05b · RDP brute force<br/>T1110.001<br/>Credential Access"]:::alert
+    A --> B --> C --> D --> E --> F
+    classDef alert fill:#14532d,stroke:#22c55e,color:#f0fdf4
+    classDef hunt fill:#7c2d12,stroke:#f97316,color:#fff7ed
+```
+
+| Legend | Meaning |
+|---|---|
+| 🟢 Green | Sophos raised a detection |
+| 🟠 Orange | **No alert**; found only by threat hunting |
 
 ---
 
@@ -90,6 +131,7 @@ Full build steps: [`setup/lab-setup.md`](setup/lab-setup.md)
 ```
 sophos-xdr-mdr-lab/
 ├── README.md                          ← you are here
+├── assets/banner.svg                  README banner
 ├── reports/
 │   ├── 01-technical-incident-report.md   full MDR case report
 │   └── 02-executive-summary.md           one-page summary for management
