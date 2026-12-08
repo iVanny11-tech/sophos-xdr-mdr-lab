@@ -18,7 +18,7 @@
 | **Activity window** | 2026-12-02 21:59 EST → 2026-12-03 22:03 EST |
 | **MITRE tactics** | Execution · Stealth · Persistence · Defense Impairment · Credential Access |
 | **Techniques** | T1059.001 · T1027.010 · T1053.005 · T1547.001 · T1685.005 · T1110 |
-| **Evidence sources** | Sophos Security Operations Detections · Live Discover (osquery) · XDR Data Lake · Windows Event Logs (4104, 1102, 4625, 4688) · Sysmon · Wireshark PCAP |
+| **Evidence sources** | Sophos Security Operations Detections · Live Discover (osquery) · XDR Data Lake · Windows Event Logs (4104, 1102, 4625, 4688) · Sysmon · Wireshark (live capture) |
 
 **Why High severity:** a valid account was brute-forced over RDP, two persistence mechanisms were installed, and the Security log was wiped. Together that describes an intruder who got in, planned to stay, and tried to hide. Severity is rated on impact, not alert count.
 
@@ -119,7 +119,7 @@ Coverage analysis: [`mitre/mitre-mapping.md`](../mitre/mitre-mapping.md)
 
 ## 7. Network analysis
 
-**Capture:** Wireshark on Kali `eth1` (internal segment) → `rdp_bruteforce.pcap`
+**Capture:** Wireshark on Kali `eth1` (internal segment), analysed live. The capture wasn't saved to disk; the evidence is preserved in screenshot `shot-18` and corroborated by Event 4625 (see §11).
 
 | Item | Value |
 |---|---|
@@ -201,4 +201,5 @@ Machine-readable list: [`iocs/iocs.csv`](../iocs/iocs.csv)
 | 3 | **Alerts are not the whole story.** 2 of 5 techniques were found only by hunting. |
 | 4 | **Correlate.** Network and host evidence together turn a suspicion into a confirmed finding. |
 | 5 | **EDR fights back.** Sophos quarantined Atomic Red Team (`ATK/AtomicRed-A`), so I re-created the techniques with native commands, which mirrors living-off-the-land attackers. |
-| 6 | **Troubleshoot the lab like production.** A VirtualBox adapter on NAT instead of Internal Network broke VM-to-VM traffic; fixing it took methodical layer-by-layer checks. |
+| 6 | **Save evidence immediately.** The PCAP was analysed live but never saved, so the raw file was lost. Next time: *File → Save As* straight after capture, then `sha256sum` it for chain of custody. |
+| 7 | **Troubleshoot the lab like production.** A VirtualBox adapter on NAT instead of Internal Network broke VM-to-VM traffic; fixing it took methodical layer-by-layer checks. |

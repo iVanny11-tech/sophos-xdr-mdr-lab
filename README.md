@@ -29,7 +29,7 @@
 | 02 | Scheduled task persistence | T1053.005 | ❌ No | ✅ osquery `scheduled_tasks` | **True positive.** Logon-triggered task `LabUpdaterT1053` found live. |
 | 03 | Run key persistence | T1547.001 | ✅ 3 detections | ✅ osquery `startup_items` | **True positive.** Sophos and the hunt both caught the Run key. |
 | 04 | Clear Windows Security log | T1685.005 | ✅ "Windows Security Event Log Cleared" | ✅ Event 1102 | **True positive.** Log-clearing defense impairment correctly flagged. |
-| 05 | RDP brute force | T1110 (T1110.001) | ✅ 5 detections on account prep | ✅ 10 × Event 4625 + PCAP | **True positive.** Password cracked in 4 seconds; failed logons from 10.10.10.20 match the Wireshark capture. |
+| 05 | RDP brute force | T1110 (T1110.001) | ✅ 5 detections on account prep | ✅ 10 × Event 4625 + Wireshark | **True positive.** Password cracked in 4 seconds; failed logons from 10.10.10.20 match the Wireshark capture. |
 
 **Key finding:** 2 of 5 techniques produced **no alert**. They were only uncovered by hypothesis-driven hunting. That is the gap an MDR analyst exists to close.
 
@@ -59,7 +59,7 @@ flowchart LR
         K <-- "Internal Network<br/>SOC-Lab-Internal (no internet)" --> W
     end
     W -- "Adapter 1: NAT<br/>telemetry upload" --> SC["Sophos Central<br/>XDR · Live Discover · Data Lake<br/>Security Operations Detections"]
-    K -. "Wireshark capture on eth1" .-> P["rdp_bruteforce.pcap"]
+    K -. "Wireshark live capture on eth1" .-> P["Wireshark<br/>(analysed live)"]
 ```
 
 - **Adapter 1 (NAT):** internet access, so the Sophos agent can reach Sophos Central.
@@ -98,8 +98,7 @@ sophos-xdr-mdr-lab/
 ├── hunts/hunt-queries.md              osquery / Data Lake / PowerShell hunts
 ├── mitre/mitre-mapping.md             ATT&CK mapping + detection coverage
 ├── iocs/iocs.csv                      indicators of compromise
-├── screenshots/                       evidence screenshots (shot-NN-*.png)
-└── evidence/                          PCAP (to be added)
+└── screenshots/                       evidence screenshots (shot-NN-*.png)
 ```
 
 ---
@@ -110,7 +109,8 @@ sophos-xdr-mdr-lab/
 2. **Live Discover vs Data Lake.** Live endpoint queries are instant, but the process journal stores the path only, not the command line. The Data Lake has full `cmdline` but needs ingestion time.
 3. **No alert ≠ no attack.** Encoded PowerShell and the scheduled task were invisible to alerting and only surfaced through hunting.
 4. **Correlate across sources.** The Wireshark source IP matched the Event 4625 source IP, so the brute force was confirmed from both network and host evidence.
-5. **Real-world troubleshooting.** Atomic Red Team was quarantined by Sophos (`ATK/AtomicRed-A`), so I rebuilt the attacks as native commands. A misconfigured VirtualBox adapter (NAT instead of Internal Network) was diagnosed and fixed.
+5. **Save evidence immediately.** The Wireshark capture was analysed live but never saved to disk, so the raw PCAP was lost when Wireshark closed. Screenshots and Event 4625 preserved the finding, but in a real case I'd save the PCAP straight away and record its SHA-256 hash for chain of custody.
+6. **Real-world troubleshooting.** Atomic Red Team was quarantined by Sophos (`ATK/AtomicRed-A`), so I rebuilt the attacks as native commands. A misconfigured VirtualBox adapter (NAT instead of Internal Network) was diagnosed and fixed.
 
 ---
 

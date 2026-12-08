@@ -107,7 +107,7 @@ nmap -Pn -p 3389 10.10.10.10
 | `-p 3389` | Check only the RDP port |
 
 ### 5c. Capture (Kali)
-Wireshark on **`eth1`** (internal adapter), saved as `rdp_bruteforce.pcap`.
+Wireshark on **`eth1`** (internal adapter), filter `tcp.port == 3389`, analysed live. The capture wasn't saved to disk, so the evidence is the screenshot `shot-18`.
 
 ### 5d. Brute force (Kali)
 ```bash
