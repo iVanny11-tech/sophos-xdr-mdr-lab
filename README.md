@@ -1,1 +1,107 @@
-# Sophos-xdr-mdr-lab
+# 🛡️ Sophos XDR Home Lab — MDR Threat Analyst Workflow
+
+**Attack → Detect → Hunt → Triage → Report** on a Windows 11 endpoint protected by **Sophos Intercept X Advanced with XDR**, investigated the way a Sophos MDR Threat Analyst works a case.
+
+> ⚠️ **Authorized lab simulation.** Every action in this repo was run in an isolated VirtualBox Internal Network against virtual machines I own. Attacks used native Windows/Kali commands with benign payloads (`calc.exe`, `Write-Host`). Do not run these commands on systems you are not authorized to test.
+
+---
+
+## 📌 At a glance
+
+| | |
+|---|---|
+| **Analyst** | Ivan Yamoah Boakye |
+| **Platform** | Sophos Central — Intercept X Advanced with XDR (30-day trial) |
+| **Victim** | Windows 11 (ARM64) — `DESKTOP-TRF9U79` — 10.10.10.10 |
+| **Attacker** | Kali Linux — 10.10.10.20 |
+| **Techniques simulated** | 5 (Execution, Defense Evasion, Persistence, Credential Access) |
+| **Sophos detections triaged** | 9 — all resolved as True Positive |
+| **Caught by hunting only** | 2 of 5 techniques (no alert fired) |
+| **Report** | [Technical incident report](reports/01-technical-incident-report.md) · [Executive summary](reports/02-executive-summary.md) |
+
+---
+
+## 🎯 Results
+
+| # | Technique | MITRE | Sophos alert? | Found by hunting? | Verdict |
+|---|---|---|---|---|---|
+| 01 | Encoded PowerShell | T1059.001 · T1027.010 | ❌ No | ✅ Event 4104 | **True positive.** Encoded command executed; found only through hunting. |
+| 02 | Scheduled task persistence | T1053.005 | ❌ No | ✅ osquery `scheduled_tasks` | **True positive.** Logon-triggered task `LabUpdaterT1053` found live. |
+| 03 | Run key persistence | T1547.001 | ✅ 3 detections | ✅ osquery `startup_items` | **True positive.** Sophos and the hunt both caught the Run key. |
+| 04 | Clear Windows Security log | T1070.001 | ✅ "Windows Security Event Log Cleared" | ✅ Event 1102 | **True positive.** Defense evasion correctly flagged. |
+| 05 | RDP brute force | T1110 (T1110.001) | ✅ 5 detections on account prep | ✅ 10 × Event 4625 + PCAP | **True positive.** Failed-logon burst from 10.10.10.20 matches the Wireshark capture. |
+
+**Key finding:** 2 of 5 techniques produced **no alert**. They were only uncovered by hypothesis-driven hunting. That is the gap an MDR analyst exists to close.
+
+---
+
+## 🗺️ Lab architecture
+
+```mermaid
+flowchart LR
+    subgraph MAC["Apple Silicon Mac — VirtualBox"]
+        K["Kali Linux<br/>Attacker<br/>eth1: 10.10.10.20"]
+        W["Windows 11 ARM<br/>DESKTOP-TRF9U79<br/>Ethernet 2: 10.10.10.10<br/>Sophos agent"]
+        K <-- "Internal Network<br/>SOC-Lab-Internal (no internet)" --> W
+    end
+    W -- "Adapter 1: NAT<br/>telemetry upload" --> SC["Sophos Central<br/>XDR · Live Discover · Data Lake<br/>Security Operations Detections"]
+    K -. "Wireshark capture on eth1" .-> P["rdp_bruteforce.pcap"]
+```
+
+- **Adapter 1 (NAT):** internet access, so the Sophos agent can reach Sophos Central.
+- **Adapter 2 (Internal Network `SOC-Lab-Internal`):** isolated VM-to-VM segment. All attacks and packet captures run here.
+
+Full build steps: [`setup/lab-setup.md`](setup/lab-setup.md)
+
+---
+
+## 🧰 Skills demonstrated (mapped to the Sophos Threat Analyst 1 role)
+
+| Job requirement | Where it is shown |
+|---|---|
+| Windows event logs | 4104, 1102, 4625, 4688 analysis — [report §5](reports/01-technical-incident-report.md#5-threat-hunting) |
+| Threat hunting | Hypothesis → query → result for every technique — [`hunts/`](hunts/hunt-queries.md) |
+| osquery + SQL (Live Discover) | Live endpoint queries plus Data Lake (Trino SQL) — [`hunts/`](hunts/hunt-queries.md) |
+| Obfuscation / persistence / defense evasion | Attacks 01–04 — [`attacks/`](attacks/attack-commands.md) |
+| MITRE ATT&CK | Tactic → technique → sub-technique — [`mitre/`](mitre/mitre-mapping.md) |
+| Network monitoring / Wireshark | RDP brute-force capture, correlated with 4625 — [report §7](reports/01-technical-incident-report.md#7-network-analysis) |
+| Incident response | Triage, verdicts, containment plan — [report §10](reports/01-technical-incident-report.md#10-response--recommendations) |
+| PowerShell | Logging setup, encoded commands, log hunting |
+| Technical + executive writing | [Technical report](reports/01-technical-incident-report.md) · [Executive summary](reports/02-executive-summary.md) |
+
+---
+
+## 📂 Repository structure
+
+```
+sophos-xdr-mdr-lab/
+├── README.md                          ← you are here
+├── reports/
+│   ├── 01-technical-incident-report.md   full MDR case report
+│   └── 02-executive-summary.md           one-page summary for management
+├── setup/lab-setup.md                 VM, network, logging, Sophos deployment
+├── attacks/attack-commands.md         the 5 techniques, command by command
+├── hunts/hunt-queries.md              osquery / Data Lake / PowerShell hunts
+├── mitre/mitre-mapping.md             ATT&CK mapping + detection coverage
+├── iocs/iocs.csv                      indicators of compromise
+├── screenshots/                       evidence screenshots (shot-NN-*.png)
+└── evidence/                          PCAP and exports
+```
+
+---
+
+## 💡 Lessons learned
+
+1. **Two detection consoles.** Sophos Central has the legacy *Threat Analysis Center → Detections* and the newer **Security Operations → Detections** (Taegis-powered). The second one held all 9 detections; the first was empty.
+2. **Live Discover vs Data Lake.** Live endpoint queries are instant, but the process journal stores the path only, not the command line. The Data Lake has full `cmdline` but needs ingestion time.
+3. **No alert ≠ no attack.** Encoded PowerShell and the scheduled task were invisible to alerting and only surfaced through hunting.
+4. **Correlate across sources.** The Wireshark source IP matched the Event 4625 source IP, so the brute force was confirmed from both network and host evidence.
+5. **Real-world troubleshooting.** Atomic Red Team was quarantined by Sophos (`ATK/AtomicRed-A`), so I rebuilt the attacks as native commands. A misconfigured VirtualBox adapter (NAT instead of Internal Network) was diagnosed and fixed.
+
+---
+
+## 🔗 Connect
+
+- GitHub: [iVanny11-tech](https://github.com/iVanny11-tech)
+- LinkedIn: [Ivan Yamoah Boakye](https://www.linkedin.com/in/ivan-yamoah-boakye-70594523a)
+- Certifications: [Credly](https://www.credly.com/users/ivan-yamoah-boakye-mr/badges/credly)
