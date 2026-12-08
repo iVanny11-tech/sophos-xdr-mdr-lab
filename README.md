@@ -86,7 +86,7 @@ flowchart LR
 | **Event 4625 — failed logons from 10.10.10.20** | **Triage — resolving as True Positive** |
 | ![4625](screenshots/shot-20-windows-4625-failed-logons.png) | ![Resolved](screenshots/shot-19e-all-detections-resolved.png) |
 
-All 50 screenshots: [`screenshots/`](screenshots/)
+All 51 screenshots: [`screenshots/`](screenshots/)
 
 ---
 
