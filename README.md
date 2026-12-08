@@ -1,1 +1,1 @@
-# sophos-xdr-mdr-lab
+# Sophos-xdr-mdr-lab
